@@ -14,6 +14,16 @@
   {% endif %}
 </div>
 
+{% if official_result %}
+<div class="card">
+  <h3>🏆 Résultat officiel</h3>
+  <p>🥇 {{ official_result.wc_p1 }}</p>
+  <p>🥈 {{ official_result.wc_p2 }}</p>
+  <p>🥉 {{ official_result.wc_p3 }}</p>
+  <p><strong>Tes points : {{ championship_points }} / 30</strong></p>
+  <a class="btn" href="{{ url_for('classement_general',season=season_year) }}">Voir le classement général</a>
+</div>
+{% endif %}
 {% if championnat_state.is_open %}
   <p>Choisis le podium final (1er / 2e / 3e). Modifiable à volonté.</p>
 {% else %}

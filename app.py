@@ -40,7 +40,7 @@ from v2_features import register_v2, race_center, deadline_from_weekend
 from v2_notifications import register_notifications
 from v2_bulk_import import register_bulk_import
 from gp_insights import build_public_insights, build_championship_insights
-from season_standings import build_season_standings, individual_season_summary
+from season_standings import build_season_standings, individual_season_summary, world_championship_points
 from results_selection import default_results_weekend
 from sqlalchemy.pool import NullPool
 
@@ -887,6 +887,14 @@ def db_init():
             ON CONFLICT (id) DO NOTHING
         """))
 
+        conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS championnat_results (
+            season_year INTEGER PRIMARY KEY,
+            payload_json JSONB NOT NULL,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        """))
+        conn.execute(text("ALTER TABLE championnat_results ENABLE ROW LEVEL SECURITY"))
         conn.execute(text("""
         CREATE TABLE IF NOT EXISTS results (
             weekend_id TEXT PRIMARY KEY,
@@ -1880,6 +1888,54 @@ def require_game_authentication():
 
 
 # ------------------ Championnat state ------------------
+def load_championnat_result():
+    year = selected_season_year()
+    if engine:
+        ensure_db_bootstrap()
+        with engine.connect() as conn:
+            row = conn.execute(text("""
+                SELECT payload_json FROM championnat_results WHERE season_year=:year
+            """), {"year": year}).fetchone()
+        return dict(row[0]) if row else {}
+    return load_json(os.path.join(DATA_DIR, f"championnat_result_{year}.json"), {})
+
+
+def save_championnat_result(result):
+    year = selected_season_year()
+    if engine:
+        ensure_db_bootstrap()
+        with engine.begin() as conn:
+            if result:
+                conn.execute(text("""
+                    INSERT INTO championnat_results (season_year, payload_json)
+                    VALUES (:year, CAST(:payload AS jsonb))
+                    ON CONFLICT (season_year) DO UPDATE SET
+                        payload_json=EXCLUDED.payload_json, updated_at=NOW()
+                """), {"year": year, "payload": json.dumps(result, ensure_ascii=False)})
+            else:
+                conn.execute(text("DELETE FROM championnat_results WHERE season_year=:year"),
+                             {"year": year})
+    else:
+        save_json(os.path.join(DATA_DIR, f"championnat_result_{year}.json"), result)
+
+
+def championnat_scores(result=None, pronos=None):
+    result = load_championnat_result() if result is None else result
+    if not result:
+        return {}
+    pronos = get_latest_championnat_pronos_by_player() if pronos is None else pronos
+    return {item["player_name"]: world_championship_points(item["payload"], result)
+            for item in pronos}
+
+
+def season_scoreboard(weekends):
+    return build_season_standings(
+        weekends, load_results, get_latest_pronos_by_player_for_weekend,
+        load_bonus_reviews, compute_points_breakdown,
+        championship_scores=championnat_scores(),
+    )
+
+
 def championnat_state_row_id():
     return 1 if selected_season_year() == 2026 else selected_season_year()
 
@@ -2583,11 +2639,7 @@ def home():
     # Exactly the same scoring and rank as the general standings page.
     season_rows = []
     if name:
-        season_rows, _, _ = build_season_standings(
-            season_weekends, load_results,
-            get_latest_pronos_by_player_for_weekend, load_bonus_reviews,
-            compute_points_breakdown,
-        )
+        season_rows, _, _ = season_scoreboard(season_weekends)
     personal_summary = individual_season_summary(season_rows, name, normalize_pseudo)
 
     return render_template(
@@ -2778,6 +2830,8 @@ def championnat():
         my=my,
         name=name,
         championnat_state=state,
+        official_result=load_championnat_result(),
+        championship_points=world_championship_points(my, load_championnat_result()),
         season_year=selected_season_year(),
         admin_enabled=admin_enabled(),
         is_admin=is_admin()
@@ -2796,9 +2850,14 @@ def championnat_public():
         reverse=True
     )
 
+    result = load_championnat_result()
+    for item in pronos_list:
+        item["championship_points"] = world_championship_points(item["payload"], result)
     name, _ = current_player(request)
     return render_template(
         "championnat_public.html",
+        official_result=result,
+        season_year=selected_season_year(),
         name=name,
         pronos=pronos_list,
         championnat_state=state,
@@ -3182,10 +3241,20 @@ def admin_championnat():
     state = get_championnat_state()
     pronos_list = get_latest_championnat_pronos_by_player()
     count = len(pronos_list)
-
+    result = load_championnat_result()
+    for item in pronos_list:
+        item["championship_points"] = world_championship_points(item["payload"], result)
+    if not session.get("v2_csrf"):
+        session["v2_csrf"] = secrets.token_urlsafe(32)
+    riders = sorted(set(get_riders_for_season(selected_season_year(), active_only=False))
+                    | set(result.values()))
     name, _ = current_player(request)
     return render_template(
         "admin_championnat.html",
+        official_result=result,
+        riders=riders,
+        csrf=session["v2_csrf"],
+        archived=is_season_archived(selected_season_year()),
         name=name,
         championnat_state=state,
         season_year=selected_season_year(),
@@ -3194,9 +3263,38 @@ def admin_championnat():
     )
 
 
+@app.route("/admin/championnat/result", methods=["POST"])
+@require_admin
+def admin_championnat_result():
+    check_participant_admin_csrf()
+    year = selected_season_year()
+    if is_season_archived(year):
+        abort(403)
+    if request.form.get("operation") == "clear":
+        save_championnat_result({})
+        flash("Résultat retiré : les points championnat ont été annulés.")
+        return redirect(url_for("admin_championnat", season=year))
+    if get_championnat_state().get("is_open", True):
+        flash("Ferme les pronostics avant de valider le résultat officiel.")
+        return redirect(url_for("admin_championnat", season=year))
+    result = {key: (request.form.get(key) or "").strip()
+              for key in ("wc_p1", "wc_p2", "wc_p3")}
+    riders = set(get_riders_for_season(year, active_only=False))
+    riders.update(load_championnat_result().values())
+    if len(set(result.values())) != 3 or not all(v in riders and v for v in result.values()):
+        flash("Sélectionne trois pilotes différents du championnat.")
+        return redirect(url_for("admin_championnat", season=year))
+    save_championnat_result(result)
+    flash("🏆 Résultat officiel enregistré. Classement général recalculé.")
+    return redirect(url_for("admin_championnat", season=year))
+
+
 @app.route("/admin/championnat/open", methods=["POST"])
 @require_admin
 def admin_open_championnat():
+    if load_championnat_result():
+        flash("Retire d'abord le résultat officiel avant de rouvrir les pronostics.")
+        return redirect(url_for("admin_championnat", season=selected_season_year()))
     open_championnat()
     flash("🟢 Pronostics championnat OUVERTS")
     return redirect(url_for("admin_championnat", season=selected_season_year()))
@@ -3872,7 +3970,7 @@ def classement_general():
     name, _ = current_player(request)
 
     weekends = [w for w in get_sorted_weekends() if weekend_season(w) == selected_season_year()]
-    if not weekends:
+    if not weekends and not load_championnat_result():
         return render_template(
             "classement_general.html",
             name=name,
@@ -3883,10 +3981,7 @@ def classement_general():
             is_admin=is_admin()
         )
 
-    rows, gp_scored, gp_rounds = build_season_standings(
-        weekends, load_results, get_latest_pronos_by_player_for_weekend,
-        load_bonus_reviews, compute_points_breakdown,
-    )
+    rows, gp_scored, gp_rounds = season_scoreboard(weekends)
 
     notice = None
     if not gp_scored:
@@ -3900,6 +3995,7 @@ def classement_general():
         weekends=gp_scored,
         season_year=selected_season_year(),
         championship_analysis=build_championship_insights(rows, gp_rounds),
+        official_result=load_championnat_result(),
         notice=notice,
         admin_enabled=admin_enabled(),
         is_admin=is_admin()
@@ -3933,6 +4029,7 @@ register_v2(app, {
     "current_player": current_player,
     "get_weekend": get_weekend,
     "get_sorted_weekends": get_sorted_weekends,
+    "season_scoreboard": season_scoreboard,
     "load_weekends_data": load_weekends_data,
     "save_weekends_data": save_weekends_data,
     "update_weekend_config_fields": update_weekend_config_fields,

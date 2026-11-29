@@ -104,6 +104,13 @@
     <p class="notice">{{ notice }}</p>
   {% endif %}
 
+  {% if official_result %}
+    <div class="card">
+      <h3>🏆 Points du championnat du monde intégrés</h3>
+      <p>🥇 {{ official_result.wc_p1 }} · 🥈 {{ official_result.wc_p2 }} · 🥉 {{ official_result.wc_p3 }}</p>
+      <a class="btn" href="{{ url_for('championnat',season=season_year) }}">Voir les pronostics championnat</a>
+    </div>
+  {% endif %}
   {% if championship_analysis is defined and championship_analysis.comments %}
     <section class="gp-season-analysis gp-championship-debrief" aria-labelledby="season-analysis-title">
       <div class="gp-public-section-heading">
@@ -149,6 +156,7 @@
               <span>S: {{ second.s }}</span>
               <span>GP: {{ second.gp }}</span>
               <span>B: {{ second.bonus }}</span>
+              {% if official_result %}<span>CDM: {{ second.championnat|default(0) }}</span>{% endif %}
             </div>
 
             <div class="muted" style="margin-top:10px;">GP joués : <strong>{{ second.gps }}</strong></div>
@@ -172,6 +180,7 @@
               <span>S: {{ first.s }}</span>
               <span>GP: {{ first.gp }}</span>
               <span>B: {{ first.bonus }}</span>
+              {% if official_result %}<span>CDM: {{ first.championnat|default(0) }}</span>{% endif %}
             </div>
 
             <div class="muted" style="margin-top:10px;">GP joués : <strong>{{ first.gps }}</strong></div>
@@ -195,6 +204,7 @@
               <span>S: {{ third.s }}</span>
               <span>GP: {{ third.gp }}</span>
               <span>B: {{ third.bonus }}</span>
+              {% if official_result %}<span>CDM: {{ third.championnat|default(0) }}</span>{% endif %}
             </div>
 
             <div class="muted" style="margin-top:10px;">GP joués : <strong>{{ third.gps }}</strong></div>
@@ -221,6 +231,7 @@
             <th>Sprint</th>
             <th>Grand Prix</th>
             <th>Bonus</th>
+            <th>Championnat du monde</th>
             <th>GP joués</th>
           </tr>
         </thead>
@@ -234,6 +245,7 @@
               <td>{{ r.s }}</td>
               <td>{{ r.gp }}</td>
               <td>{{ r.bonus }}</td>
+              <td>{% if official_result %}{{ r.championnat|default(0) }}{% else %}—{% endif %}</td>
               <td>{{ r.gps }}</td>
             </tr>
           {% endfor %}

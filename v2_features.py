@@ -598,7 +598,8 @@ def register_v2(app, api):
         weekends = [w for w in api["get_sorted_weekends"]()
                     if api["weekend_season"](w) == year]
         myname = api["normalize_pseudo"](person["pseudo"])
-        all_totals = {}
+        rows, _, _ = api["season_scoreboard"](weekends)
+        my_row = next((r for r in rows if api["normalize_pseudo"](r["player"]) == myname), None)
         gp_count = 0
         last_result = None
         for w in weekends:
@@ -613,14 +614,13 @@ def register_v2(app, api):
             for normalized, (player_name,prediction) in players.items():
                 pts = api["compute_points_breakdown"](
                     prediction, result, w, player_name=player_name, reviews=review)["total"]
-                all_totals[normalized] = round(all_totals.get(normalized,0)+pts, 2)
                 if normalized == myname:
                     gp_count += 1
                     last_result = {"name": w.get("label"), "points": pts}
-        standings = sorted(all_totals, key=lambda n:(-all_totals[n],n))
-        rank = standings.index(myname)+1 if myname in standings else None
+        rank = next((i for i, r in enumerate(rows, 1)
+                     if api["normalize_pseudo"](r["player"]) == myname), None)
         return {
-            "points": all_totals.get(myname,0),
+            "points": my_row["total"] if my_row else 0,
             "rank": rank,
             "gp_count": gp_count,
             "last_result": last_result,

@@ -3,7 +3,16 @@
 
 {% block content %}
 
-<h2>Pronostics championnat du monde</h2>
+<h2>Pronostics championnat du monde {{ season_year }}</h2>
+{% if official_result %}
+<div class="card" style="text-align:left">
+  <h3>🏆 Podium officiel</h3>
+  <p>🥇 {{ official_result.wc_p1 }}</p>
+  <p>🥈 {{ official_result.wc_p2 }}</p>
+  <p>🥉 {{ official_result.wc_p3 }}</p>
+  <p>Points inclus au <a href="{{ url_for('classement_general',season=season_year) }}">classement général</a>.</p>
+</div>
+{% endif %}
 
 {% if championnat_state.revealed %}
   <p>Les pronostics sont désormais visibles.</p>
@@ -18,6 +27,7 @@
       <p>🥇 {{ item.payload.wc_p1 or "-" }}</p>
       <p>🥈 {{ item.payload.wc_p2 or "-" }}</p>
       <p>🥉 {{ item.payload.wc_p3 or "-" }}</p>
+      {% if official_result %}<p><strong>🏆 {{ item.championship_points }} / 30 pts</strong></p>{% endif %}
       <p><small>Dernière mise à jour : {{ item.updated_at or "-" }}</small></p>
     </div>
   {% endfor %}

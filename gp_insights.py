@@ -167,6 +167,9 @@ def build_championship_insights(standings, rounds):
     Toutes les observations proviennent du classement officiel et de l'ordre
     des manches scorées. Les absences ne sont pas comptées comme des échecs.
     """
+    if any(row.get("championnat", 0) for row in standings):
+        return {"comments": [{"icon": "🏆", "title": "Résultat du championnat du monde",
+                              "text": "Les points du podium mondial sont intégrés au classement général."}]}
     scored_rounds = [r for r in rounds if (r.get("scores") or {})]
     if not standings or not scored_rounds:
         return {"comments": []}

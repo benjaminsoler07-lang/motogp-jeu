@@ -43,6 +43,32 @@
   </p>
 </div>
 
+<div class="card" style="text-align:left; margin-bottom:16px;">
+  <h3>🏆 Résultats officiels du championnat du monde</h3>
+  <p>6 pts par pilote bien placé, 3 pts mal placé, bonus de 12 pts dans l'ordre ou 6 pts dans le désordre (maximum 30 pts).</p>
+  {% if official_result %}<p><strong>Résultat validé : points intégrés au classement général.</strong></p>{% endif %}
+  {% if championnat_state.is_open %}<p>Ferme les pronostics avant de valider le podium.</p>{% endif %}
+  <form method="post" action="{{ url_for('admin_championnat_result',season=season_year) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <fieldset {% if archived or championnat_state.is_open %}disabled{% endif %} style="border:0;padding:0">
+      {% for key, label in [('wc_p1','🥇 Champion du monde'),('wc_p2','🥈 Vice-champion'),('wc_p3','🥉 Troisième')] %}
+        <label for="official-{{ key }}">{{ label }}</label>
+        <select id="official-{{ key }}" name="{{ key }}" required>
+          <option value="">Sélectionner un pilote</option>
+          {% for rider in riders %}<option value="{{ rider }}" {% if official_result.get(key) == rider %}selected{% endif %}>{{ rider }}</option>{% endfor %}
+        </select>
+      {% endfor %}
+      <button class="btn" type="submit" onclick="return confirm('Valider ce podium et recalculer le classement général ?')">🏁 Valider le résultat et recalculer les points</button>
+    </fieldset>
+  </form>
+  {% if official_result and not archived %}
+  <form method="post" action="{{ url_for('admin_championnat_result',season=season_year) }}" style="margin-top:12px">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="operation" value="clear">
+    <button class="btn btn-danger" type="submit" onclick="return confirm('Retirer le podium officiel et annuler les points championnat ?')">Annuler le résultat officiel</button>
+  </form>
+  {% endif %}
+</div>
 <div class="card" style="text-align:left;">
   <h3>Pronos enregistrés</h3>
 
@@ -53,6 +79,7 @@
         <p>🥇 {{ item.payload.wc_p1 or "-" }}</p>
         <p>🥈 {{ item.payload.wc_p2 or "-" }}</p>
         <p>🥉 {{ item.payload.wc_p3 or "-" }}</p>
+        {% if official_result %}<p><strong>🏆 {{ item.championship_points }} / 30 pts</strong></p>{% endif %}
         <p><small>Créé : {{ item.created_at or "-" }}</small></p>
         <p><small>Mis à jour : {{ item.updated_at or "-" }}</small></p>
       </div>
