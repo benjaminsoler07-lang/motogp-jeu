@@ -1,105 +1,78 @@
 {% extends "base.html" %}
-{% block title %}Administration pilotes — {{ year }}{% endblock %}
+{% block title %}Pilotes MotoGP — {{ year }}{% endblock %}
 {% block content %}
-{% include "_admin_nav.html" %}
-<h2>🏍️ Pilotes MotoGP — Saison {{ year }}</h2>
-<p>Les pilotes absents sont masqués dans les listes de pronostics et rangés ici dans une section séparée. Leurs anciens pronostics sont conservés.</p>
-<nav class="v2-season-picker">
-{% for y in seasons %}
-<a class="btn btn-small" href="{{ url_for('admin_riders', season=y) }}"
-   {% if y == year %}aria-current="page"{% endif %}>{{ y }}</a>
-{% endfor %}
-</nav>
-{% if archived %}<p class="notice">Saison archivée : liste verrouillée.</p>{% endif %}
-
-{% if not archived %}<section class="card v2-catalog-card"><h3>📥 Import des pilotes</h3><p>Récupérer le catalogue MotoGP de la saison {{ year }}. Aperçu avant ajout.</p><a class="btn" href="{{ url_for('admin_season_import',kind='riders',season=year) }}">Prévisualiser depuis l'API MotoGP</a></section>{% endif %}
-
-<section class="card v2-catalog-card">
-  <h3>➕ Ajouter ou réactiver un pilote</h3>
-  <form method="post">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="hidden" name="season" value="{{ year }}">
-    <input type="hidden" name="action" value="add">
-    <label for="rider">Numéro et nom du pilote</label>
-    <input id="rider" name="rider" type="text" maxlength="100"
-           placeholder="#49 Fabio Di Giannantonio" required {% if archived %}disabled{% endif %}>
-    <button class="btn" type="submit" {% if archived %}disabled{% endif %}>Ajouter ce pilote</button>
-  </form>
+{% include '_admin_nav.html' %}
+{% include '_catalog_mobile_style.html' %}
+<section class="catalog-mobile">
+<h2>🏍️ Pilotes MotoGP — {{ year }}</h2>
+<p class="admin-tip">{% if archived %}Saison archivée : consultation uniquement.{% else %}Appuie sur un pilote pour ouvrir sa fiche et modifier ses informations.{% endif %}</p>
+<form class="catalog-season" method="get">
+  <label for="catalog-year">Saison</label>
+  <select id="catalog-year" name="season" onchange="this.form.submit()">
+    {% for y in seasons %}<option value="{{ y }}" {% if y==year %}selected{% endif %}>{{ y }}</option>{% endfor %}
+  </select>
+  <noscript><button class="btn btn-small">Afficher</button></noscript>
+</form>
+{% if not archived %}
+<div class="catalog-toolbar">
+  <a class="btn" href="{{ url_for('admin_season_import',kind='riders',season=year) }}">📥 Import API</a>
+  <details class="catalog-entry" name="catalog-edit">
+    <summary class="btn">＋ Ajouter</summary>
+    <div class="catalog-fields">
+      <form method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="season" value="{{ year }}">
+        <input type="hidden" name="action" value="add">
+        <label>Numéro et nom complet<input name="rider" required maxlength="100" placeholder="#49 Fabio Di Giannantonio"></label>
+        <button class="btn" type="submit">Ajouter</button>
+      </form>
+    </div>
+  </details>
+</div>
+{% endif %}
+{% macro rider_line(item) %}
+  {% set cls='catalog-active' if item.active else 'catalog-paused' %}
+  {% if archived %}
+  <div class="catalog-entry catalog-readonly {{ cls }}"><span class="catalog-num">#{{ item.number }}</span><span class="catalog-name">{{ item.first_name }} {{ item.last_name }}</span></div>
+  {% else %}
+  <details class="catalog-entry" name="catalog-edit">
+    <summary class="{{ cls }}">
+      <span class="catalog-num">#{{ item.number }}</span>
+      <span class="catalog-name">{{ item.first_name }} {{ item.last_name }}</span>
+      <span class="catalog-arrow" aria-hidden="true">›</span>
+    </summary>
+    <div class="catalog-fields">
+      <form method="post">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="season" value="{{ year }}">
+          <input type="hidden" name="rider" value="{{ item.rider }}">
+          <div class="catalog-grid">
+            <label>Numéro<input name="number" inputmode="numeric" pattern="[0-9]{1,3}" maxlength="3" required value="{{ item.number }}"></label>
+            <label>Prénom<input name="first_name" required maxlength="90" value="{{ item.first_name }}"></label>
+          </div>
+          <label>Nom<input name="last_name" required maxlength="90" value="{{ item.last_name }}"></label>
+          <label>Statut<select name="active"><option value="1" {% if item.active %}selected{% endif %}>Actif</option><option value="0" {% if not item.active %}selected{% endif %}>Suspendu / masqué</option></select></label>
+          <button class="btn" type="submit" name="action" value="edit">💾 Enregistrer</button>
+      </form>
+      <form method="post">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="season" value="{{ year }}">
+          <input type="hidden" name="rider" value="{{ item.rider }}">
+          <button class="btn" type="submit" name="action" value="toggle">{{ 'Suspendre le pilote' if item.active else 'Réactiver le pilote' }}</button>
+      </form>
+      <form method="post" onsubmit="return confirm('Retirer le pilote de cette saison ? Les pronostics précédents seront conservés.');">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="season" value="{{ year }}">
+          <input type="hidden" name="rider" value="{{ item.rider }}">
+          <button class="btn catalog-remove" type="submit" name="action" value="remove">Supprimer le pilote</button>
+        </form>
+    </div>
+  </details>
+  {% endif %}
+{% endmacro %}
+<div class="catalog-counts"><span class="catalog-active">{{ active_rows|length }} actifs</span><span class="catalog-paused">{{ hidden_rows|length }} suspendus</span></div>
+<h3 class="catalog-section-title catalog-active">Pilotes actifs</h3>
+<div class="catalog-list">{% for item in active_rows %}{{ rider_line(item) }}{% else %}<p>Aucun pilote actif.</p>{% endfor %}</div>
+{% if hidden_rows %}<h3 class="catalog-section-title catalog-paused">Pilotes suspendus</h3><div class="catalog-list">{% for item in hidden_rows %}{{ rider_line(item) }}{% endfor %}</div>{% endif %}
 </section>
-
-<section class="card v2-catalog-card">
-  <h3>🟢 Pilotes disponibles ({{ active_rows|length }})</h3>
-  <p class="admin-tip">Seuls les pilotes disponibles apparaissent aux joueurs dans leurs nouveaux pronostics. « Masquer / absent » est réversible ; « Retirer » enlève le pilote du catalogue de cette saison sans effacer les anciens pronostics.</p>
-  <div style="overflow:auto">
-    <table class="classement v2-catalog-table">
-      <thead><tr><th>Pilote</th><th>Statut</th><th>Gestion</th></tr></thead>
-      <tbody>
-      {% for item in active_rows %}
-        <tr>
-          <td><strong>{{ item.rider }}</strong></td>
-          <td>🟢 Disponible</td>
-          <td>
-            <div class="v2-catalog-actions">
-              <form method="post">
-                <input type="hidden" name="csrf" value="{{ csrf }}">
-                <input type="hidden" name="season" value="{{ year }}">
-                <input type="hidden" name="rider" value="{{ item.rider }}">
-                <input type="hidden" name="action" value="toggle">
-                <button class="btn btn-small" type="submit" {% if archived %}disabled{% endif %}>🙈 Masquer / absent</button>
-              </form>
-              <form method="post" onsubmit="return confirm('Retirer {{ item.rider }} du catalogue {{ year }} ? Les pronostics déjà enregistrés restent conservés.');">
-                <input type="hidden" name="csrf" value="{{ csrf }}">
-                <input type="hidden" name="season" value="{{ year }}">
-                <input type="hidden" name="rider" value="{{ item.rider }}">
-                <input type="hidden" name="action" value="remove">
-                <button class="btn btn-small btn-danger" type="submit" {% if archived %}disabled{% endif %}>🗑️ Retirer</button>
-              </form>
-            </div>
-          </td>
-        </tr>
-      {% else %}
-        <tr><td colspan="3">Aucun pilote disponible pour cette saison.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
-
-<details class="card v2-catalog-card v2-catalog-hidden">
-  <summary><strong>🙈 Pilotes absents / masqués ({{ hidden_rows|length }})</strong> — cliquer pour afficher</summary>
-  <p class="admin-tip">Les remplaçants peuvent rester dans la liste des pilotes disponibles pendant que les titulaires absents sont masqués. Réactive un titulaire lorsqu'il revient.</p>
-  <div style="overflow:auto">
-    <table class="classement v2-catalog-table">
-      <thead><tr><th>Pilote</th><th>Statut</th><th>Gestion</th></tr></thead>
-      <tbody>
-      {% for item in hidden_rows %}
-        <tr>
-          <td>{{ item.rider }}</td>
-          <td>⛔ Absent</td>
-          <td>
-            <div class="v2-catalog-actions">
-              <form method="post">
-                <input type="hidden" name="csrf" value="{{ csrf }}">
-                <input type="hidden" name="season" value="{{ year }}">
-                <input type="hidden" name="rider" value="{{ item.rider }}">
-                <input type="hidden" name="action" value="toggle">
-                <button class="btn btn-small" type="submit" {% if archived %}disabled{% endif %}>✅ Réactiver</button>
-              </form>
-              <form method="post" onsubmit="return confirm('Retirer définitivement {{ item.rider }} du catalogue {{ year }} ?');">
-                <input type="hidden" name="csrf" value="{{ csrf }}">
-                <input type="hidden" name="season" value="{{ year }}">
-                <input type="hidden" name="rider" value="{{ item.rider }}">
-                <input type="hidden" name="action" value="remove">
-                <button class="btn btn-small btn-danger" type="submit" {% if archived %}disabled{% endif %}>🗑️ Retirer</button>
-              </form>
-            </div>
-          </td>
-        </tr>
-      {% else %}
-        <tr><td colspan="3">Aucun pilote masqué.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</details>
 {% endblock %}
