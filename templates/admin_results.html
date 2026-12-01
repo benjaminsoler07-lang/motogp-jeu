@@ -2,6 +2,8 @@
 {% block title %}Admin — Résultats{% endblock %}
 
 {% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='rider-picker.css', v='1') }}">
+<script defer src="{{ url_for('static', filename='rider-picker.js', v='1') }}"></script>
 {% include '_admin_nav.html' %}
 
 <h2>🏁 Admin — Entrer les résultats</h2>
@@ -22,78 +24,78 @@
   <h3>Qualifications</h3>
 
   <label>Pôle position</label>
-  <select name="pole">
+  <select data-rider-picker name="pole">
     <option value="">—</option>
     {% for r in riders %}
-      <option value="{{ r }}" {% if results and results.get('pole') == r %}selected{% endif %}>{{ r }}</option>
+      <option value="{{ r }}" data-flag="{{ rider_metadata.get(r, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(r, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(r, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(r, {}).get('active', true) else '0' }}" {% if results and results.get('pole') == r %}selected{% endif %}>{{ r }}</option>
     {% endfor %}
   </select>
 
   <label>Sortant Q1 — 1</label>
-  <select name="q1_1">
+  <select data-rider-picker name="q1_1">
     <option value="">—</option>
     {% for r in riders %}
-      <option value="{{ r }}" {% if q1|length > 0 and q1[0] == r %}selected{% endif %}>{{ r }}</option>
+      <option value="{{ r }}" data-flag="{{ rider_metadata.get(r, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(r, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(r, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(r, {}).get('active', true) else '0' }}" {% if q1|length > 0 and q1[0] == r %}selected{% endif %}>{{ r }}</option>
     {% endfor %}
   </select>
 
   <label>Sortant Q1 — 2</label>
-  <select name="q1_2">
+  <select data-rider-picker name="q1_2">
     <option value="">—</option>
     {% for r in riders %}
-      <option value="{{ r }}" {% if q1|length > 1 and q1[1] == r %}selected{% endif %}>{{ r }}</option>
+      <option value="{{ r }}" data-flag="{{ rider_metadata.get(r, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(r, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(r, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(r, {}).get('active', true) else '0' }}" {% if q1|length > 1 and q1[1] == r %}selected{% endif %}>{{ r }}</option>
     {% endfor %}
   </select>
 
   <h3>Sprint — Podium</h3>
 
   <label>Sprint P1</label>
-  <select name="sprint_p1">
+  <select data-rider-picker name="sprint_p1">
     <option value="">—</option>
     {% for r in riders %}
-      <option value="{{ r }}" {% if sprint|length > 0 and sprint[0] == r %}selected{% endif %}>{{ r }}</option>
+      <option value="{{ r }}" data-flag="{{ rider_metadata.get(r, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(r, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(r, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(r, {}).get('active', true) else '0' }}" {% if sprint|length > 0 and sprint[0] == r %}selected{% endif %}>{{ r }}</option>
     {% endfor %}
   </select>
 
   <label>Sprint P2</label>
-  <select name="sprint_p2">
+  <select data-rider-picker name="sprint_p2">
     <option value="">—</option>
     {% for r in riders %}
-      <option value="{{ r }}" {% if sprint|length > 1 and sprint[1] == r %}selected{% endif %}>{{ r }}</option>
+      <option value="{{ r }}" data-flag="{{ rider_metadata.get(r, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(r, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(r, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(r, {}).get('active', true) else '0' }}" {% if sprint|length > 1 and sprint[1] == r %}selected{% endif %}>{{ r }}</option>
     {% endfor %}
   </select>
 
   <label>Sprint P3</label>
-  <select name="sprint_p3">
+  <select data-rider-picker name="sprint_p3">
     <option value="">—</option>
     {% for r in riders %}
-      <option value="{{ r }}" {% if sprint|length > 2 and sprint[2] == r %}selected{% endif %}>{{ r }}</option>
+      <option value="{{ r }}" data-flag="{{ rider_metadata.get(r, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(r, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(r, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(r, {}).get('active', true) else '0' }}" {% if sprint|length > 2 and sprint[2] == r %}selected{% endif %}>{{ r }}</option>
     {% endfor %}
   </select>
 
   <h3>Grand Prix — Podium</h3>
 
   <label>GP P1</label>
-  <select name="gp_p1">
+  <select data-rider-picker name="gp_p1">
     <option value="">—</option>
     {% for r in riders %}
-      <option value="{{ r }}" {% if gp|length > 0 and gp[0] == r %}selected{% endif %}>{{ r }}</option>
+      <option value="{{ r }}" data-flag="{{ rider_metadata.get(r, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(r, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(r, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(r, {}).get('active', true) else '0' }}" {% if gp|length > 0 and gp[0] == r %}selected{% endif %}>{{ r }}</option>
     {% endfor %}
   </select>
 
   <label>GP P2</label>
-  <select name="gp_p2">
+  <select data-rider-picker name="gp_p2">
     <option value="">—</option>
     {% for r in riders %}
-      <option value="{{ r }}" {% if gp|length > 1 and gp[1] == r %}selected{% endif %}>{{ r }}</option>
+      <option value="{{ r }}" data-flag="{{ rider_metadata.get(r, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(r, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(r, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(r, {}).get('active', true) else '0' }}" {% if gp|length > 1 and gp[1] == r %}selected{% endif %}>{{ r }}</option>
     {% endfor %}
   </select>
 
   <label>GP P3</label>
-  <select name="gp_p3">
+  <select data-rider-picker name="gp_p3">
     <option value="">—</option>
     {% for r in riders %}
-      <option value="{{ r }}" {% if gp|length > 2 and gp[2] == r %}selected{% endif %}>{{ r }}</option>
+      <option value="{{ r }}" data-flag="{{ rider_metadata.get(r, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(r, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(r, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(r, {}).get('active', true) else '0' }}" {% if gp|length > 2 and gp[2] == r %}selected{% endif %}>{{ r }}</option>
     {% endfor %}
   </select>
 
@@ -119,10 +121,10 @@
           </select>
 
         {% elif b.type == 'rider' %}
-          <select name="bonus_{{ b.id }}" id="bonus_{{ b.id }}">
+          <select data-rider-picker name="bonus_{{ b.id }}" id="bonus_{{ b.id }}">
             <option value="">—</option>
             {% for r in riders %}
-              <option value="{{ r }}" {% if current == r %}selected{% endif %}>{{ r }}</option>
+              <option value="{{ r }}" data-flag="{{ rider_metadata.get(r, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(r, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(r, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(r, {}).get('active', true) else '0' }}" {% if current == r %}selected{% endif %}>{{ r }}</option>
             {% endfor %}
           </select>
 
