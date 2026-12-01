@@ -3,7 +3,20 @@
 
 {% block content %}
 {% include '_admin_nav.html' %}
-<h2>🛠️ Admin — Dashboard</h2>
+<h2>🛠️ Admin — Saison {{ year }}</h2>
+<form method="get" class="card" style="display:grid;gap:8px">
+  <label for="admin-season">Saison</label>
+  <select id="admin-season" name="season" onchange="this.form.submit()">
+    {% for y in seasons %}<option value="{{ y }}" {% if y==year %}selected{% endif %}>{{ y }}</option>{% endfor %}
+  </select>
+  <noscript><button class="btn">Afficher</button></noscript>
+</form>
+{% if archived %}<p class="notice">Saison archivée — consultation uniquement.</p>{% endif %}
+<div class="card admin-actions">
+<a class="btn btn-small" href="{{ url_for('admin_riders',season=year) }}">🏍️ Pilotes</a>
+<a class="btn btn-small" href="{{ url_for('admin_teams',season=year) }}">🏁 Équipes</a>
+<a class="btn btn-small" href="{{ url_for('admin_seasons') }}">🗓️ Saisons</a>
+</div>
 
 <div class="card admin-intro">
   <p><strong>Mode Admin actif</strong></p>
@@ -22,7 +35,7 @@
     </div>
 
     <div class="admin-meta">
-      <span>GP configurés : <strong>{{ weekends|length }}</strong></span>
+      <span>GP configurés : <strong>{{ gp_options|length }}</strong></span>
     </div>
 
     <div class="admin-status">
@@ -32,7 +45,7 @@
   </div>
 
   <div class="admin-actions" style="margin-top:12px;">
-    <a class="btn btn-small" href="{{ url_for('admin_calendar') }}">
+    <a class="btn btn-small" href="{{ url_for('admin_calendar',season=year) }}">
       🗓️ Gérer le calendrier
     </a>
   </div>
@@ -91,16 +104,16 @@
   </div>
 
   <div class="admin-actions" style="margin-top:12px;">
-    <a class="btn btn-small" href="{{ url_for('admin_championnat') }}">
+    <a class="btn btn-small" href="{{ url_for('admin_championnat',season=year) }}">
       ⚙️ Gérer championnat
     </a>
 
-    <a class="btn btn-small" href="{{ url_for('championnat') }}">
+    <a class="btn btn-small" href="{{ url_for('championnat',season=year) }}">
       👥 Page joueurs
     </a>
 
     {% if championnat_state.revealed %}
-      <a class="btn btn-small" href="{{ url_for('championnat_public') }}">
+      <a class="btn btn-small" href="{{ url_for('championnat_public',season=year) }}">
         👀 Voir public
       </a>
     {% else %}
@@ -110,7 +123,17 @@
 </div>
 
 <h3>Gestion des Week-ends</h3>
-
+<div class="card">
+  <form method="get" style="display:grid;gap:8px">
+    <input type="hidden" name="season" value="{{ year }}">
+    <label for="admin-gp">Grand Prix</label>
+    <select name="gp" id="admin-gp" onchange="this.form.submit()" {% if not gp_options %}disabled{% endif %}>
+      {% for gp in gp_options %}<option value="{{ gp.id }}" {% if selected_gp and gp.id==selected_gp.id %}selected{% endif %}>{{ gp.date }} — {{ gp.label }}{% if gp.cancelled %} (annulé){% endif %}</option>{% endfor %}
+    </select>
+    <noscript><button class="btn">Afficher</button></noscript>
+  </form>
+  {% if not gp_options %}<p>Aucun GP pour cette saison.</p><a class="btn" href="{{ url_for('admin_calendar',season=year) }}">Importer le calendrier</a>{% endif %}
+</div>
 <div class="card">
   <ul class="gp-list admin-list">
     {% for w in weekends %}
@@ -153,7 +176,7 @@
           ⚙️ Gérer
         </a>
 
-        {% if not w.cancelled %}
+        {% if not w.cancelled and not archived %}
           {% if w.closed %}
             <form method="post" action="{{ url_for('admin_toggle_pronos', weekend_id=w.id) }}">
               <input type="hidden" name="state" value="on">
