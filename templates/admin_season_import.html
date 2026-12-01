@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Import MotoGP — {{ year }}{% endblock %}
+{% block content %}
+{% include '_admin_nav.html' %}
+<h2>📥 Import {{ {'riders':'des pilotes','teams':'des équipes','calendar':'des courses'}[kind] }} — {{ year }}</h2>
+<p>Source : API MotoGP Pulselive (accès non garanti). Vérifie les données avant validation. Aucun pronostic, résultat ou élément existant n'est écrasé.</p>
+{% if error %}<p class="notice">{{ error }}</p>{% endif %}
+{% if rows %}
+<form method="post" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="season" value="{{ year }}">
+  <input type="hidden" name="preview" value="{{ preview }}">
+  <p>{{ rows|length }} proposition(s). Les entrées déjà présentes sont signalées ; les imports sont uniquement des ajouts. Masque manuellement les anciennes entrées si nécessaire.</p>
+  <div style="display:grid;gap:12px">
+  {% for row in rows %}
+    <div style="border-bottom:1px solid rgba(128,128,128,.3);padding:8px 0">
+      <label style="display:flex;align-items:center;gap:8px">
+        <input style="width:auto" type="checkbox" name="rows" value="{{ loop.index0 }}" {% if row.existing %}disabled{% else %}checked{% endif %}>
+        <strong>{{ row.name }}</strong>
+      </label>
+      <p>{{ row.date or '' }} {{ row.detail }}{% if row.existing %} — déjà présent{% endif %}</p>
+      {% if kind=='teams' and not row.existing %}
+      <label>Type d'écurie
+      <select name="kind_{{ loop.index0 }}">
+        <option value="">À vérifier</option>
+        <option value="official" {% if row.kind=='official' %}selected{% endif %}>Officielle</option>
+        <option value="satellite" {% if row.kind=='satellite' %}selected{% endif %}>Satellite</option>
+      </select></label>
+      {% endif %}
+    </div>
+  {% endfor %}
+  </div>
+  <button type="submit" class="btn">Confirmer les ajouts sélectionnés</button>
+</form>
+{% endif %}
+<a class="btn btn-small" href="{{ target }}">↩ Retour</a>
+{% endblock %}
