@@ -40,6 +40,7 @@ from v2_features import register_v2, race_center, deadline_from_weekend
 from v2_notifications import register_notifications
 from v2_bulk_import import register_bulk_import
 from season_import import register_season_import
+from rider_metadata import flag as rider_flag, COUNTRIES as RIDER_COUNTRIES
 from gp_insights import build_public_insights, build_championship_insights
 from season_standings import build_season_standings, individual_season_summary, world_championship_points
 from results_selection import default_results_weekend
@@ -536,6 +537,21 @@ def get_riders_for_season(year: int, *, active_only: bool = True) -> list:
             ORDER BY rider
         """), {"year": int(year), "active_only": bool(active_only)}).fetchall()
     return [r[0] for r in rows]
+
+
+def rider_picker_metadata(year: int) -> dict:
+    """One season-scoped query; option values keep their original scoring identity."""
+    if not engine:
+        return {}
+    ensure_db_bootstrap()
+    with engine.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT rider, nationality, rookie, active FROM season_riders
+            WHERE season_year=:year
+        """), {"year":int(year)}).mappings().all()
+    return {r["rider"]: {"flag":rider_flag(r["nationality"]),
+            "country":RIDER_COUNTRIES.get(r["nationality"],r["nationality"]),
+            "rookie":bool(r["rookie"]), "active":bool(r["active"])} for r in rows}
 
 
 def get_teams_for_season(year: int, *, kind: str = None, active_only: bool = True) -> list:
@@ -2832,6 +2848,7 @@ def championnat():
 
     return render_template(
         "championnat.html",
+        rider_metadata=rider_picker_metadata(selected_season_year()),
         riders=get_riders_for_season(selected_season_year()),
         my=my,
         name=name,
@@ -3056,6 +3073,7 @@ def pronos(weekend_id):
 
     response = make_response(render_template(
         "pronos.html",
+        rider_metadata=rider_picker_metadata(weekend_season(w)),
         w=w,
         riders=get_riders_for_season(weekend_season(w)),
         all_teams=get_teams_for_season(weekend_season(w)),
@@ -3271,6 +3289,7 @@ def admin_championnat():
     name, _ = current_player(request)
     return render_template(
         "admin_championnat.html",
+        rider_metadata=rider_picker_metadata(selected_season_year()),
         official_result=result,
         riders=riders,
         csrf=session["v2_csrf"],
@@ -3641,6 +3660,7 @@ def admin_results(weekend_id):
     name, _ = current_player(request)
     return render_template(
         "admin_results.html",
+        rider_metadata=rider_picker_metadata(weekend_season(w)),
         name=name,
         w=w,
         riders=get_riders_for_season(weekend_season(w), active_only=False),
