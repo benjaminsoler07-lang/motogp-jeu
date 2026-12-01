@@ -774,6 +774,11 @@ def db_init():
             ALTER TABLE season_riders
             ADD COLUMN IF NOT EXISTS removed BOOLEAN NOT NULL DEFAULT FALSE;
         """))
+        conn.execute(text("""
+            ALTER TABLE season_riders
+            ADD COLUMN IF NOT EXISTS nationality TEXT NOT NULL DEFAULT '',
+            ADD COLUMN IF NOT EXISTS rookie BOOLEAN NOT NULL DEFAULT FALSE;
+        """))
         for rider in RIDERS:
             conn.execute(text("""
                 INSERT INTO season_riders (season_year, rider, active)
