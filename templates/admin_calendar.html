@@ -3,11 +3,13 @@
 
 {% block content %}
 {% include '_admin_nav.html' %}
-<h2>🗓️ Admin — Calendrier MotoGP</h2>
+<h2>🗓️ Admin — Calendrier MotoGP {{ year }}</h2>
+<form method="get" class="card"><label for="calendar-season">Saison</label><select id="calendar-season" name="season" onchange="this.form.submit()">{% for y in seasons %}<option value="{{ y }}" {% if y==year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select><noscript><button class="btn">Afficher</button></noscript></form>
+{% if not archived %}<section class="card"><h3>📥 Import des courses</h3><p>Importer les nouveaux GP de {{ year }} depuis MotoGP, même si les horaires ne sont pas encore disponibles.</p><a class="btn" href="{{ url_for('admin_season_import',kind='calendar',season=year) }}">Prévisualiser le calendrier API</a></section>{% endif %}
 
 <div class="card admin-intro" style="text-align:left;">
   <p><strong>Gestion des dates de GP</strong></p>
-  <p><a class="btn" href="{{ url_for('admin_bulk_motogp') }}">🔄 Importer tous les horaires MotoGP et programmer les clôtures Q1</a></p>
+  <p><a class="btn" href="{{ url_for('admin_bulk_motogp',season=year) }}">🔄 Importer tous les horaires MotoGP et programmer les clôtures Q1</a></p>
   <p class="admin-tip">
     Modifie ici les dates prévisionnelles, renomme un GP si besoin, ou marque-le comme annulé.
     Les GP sont ensuite automatiquement reclassés dans l’ordre chronologique.
