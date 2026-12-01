@@ -9,6 +9,7 @@ from flask import abort, flash, redirect, render_template, request, session, url
 from itsdangerous import URLSafeTimedSerializer, BadSignature
 from sqlalchemy import text
 from motogp_schedule import API_BASE, MotoGPAPIError, extract_sessions
+from motogp_bulk import suggest_motogp_event
 import requests
 
 CATEGORY = "737ab122-76e1-4081-bedb-334caaa18c70"
@@ -181,6 +182,8 @@ def register_season_import(app, api):
                             conn.execute(text(f"UPDATE {table} SET active=FALSE WHERE season_year=:y AND {column}=:n"), {"y":year,"n":missing[i]})
                     for i in sorted(choices):
                         row = rows[i]
+                        if row.get("existing"):
+                            continue
                         p = {"y": year, "n": row["name"]}
                         if kind in ("riders", "teams") and identity(row["name"]) in current:
                             continue
@@ -226,16 +229,24 @@ def register_season_import(app, api):
             rows = calendar_rows(year) if kind == "calendar" else catalog_rows(kind,year)
         except MotoGPAPIError as exc:
             error = str(exc)
+        matched_events = set()
         with engine.connect() as conn:
             if kind == "riders":
                 existing = {r[0] for r in conn.execute(text("SELECT rider FROM season_riders WHERE season_year=:y"), {"y":year})}
             elif kind == "teams":
                 existing = {r[0] for r in conn.execute(text("SELECT team FROM season_teams WHERE season_year=:y"), {"y":year})}
             else:
-                existing = {r[0] for r in conn.execute(text("SELECT config_json->>'date' FROM weekends WHERE config_json->>'season_year'=:y"), {"y":str(year)})}
+                local = conn.execute(text("SELECT weekend_id, config_json FROM weekends WHERE config_json->>'season_year'=:y"), {"y":str(year)}).fetchall()
+                existing = {(r[1] or {}).get("date") for r in local}
+                for wid, cfg in local:
+                    match = suggest_motogp_event(wid, rows)
+                    if match:
+                        matched_events.add(match["external_id"])
+                    if (cfg or {}).get("motogp_external_id"):
+                        matched_events.add(cfg["motogp_external_id"])
         existing_keys = {identity(v) for v in existing if v}
         for row in rows:
-            row["existing"] = identity(row["date"] if kind == "calendar" else row["name"]) in existing_keys
+            row["existing"] = (identity(row["date"] if kind == "calendar" else row["name"]) in existing_keys or (kind == "calendar" and row["external_id"] in matched_events))
         imported_keys = {identity(row["name"]) for row in rows}
         missing = sorted(v for v in existing if v and identity(v) not in imported_keys) if rows and kind in ("riders","teams") else []
         token = signer.dumps({"year":year,"kind":kind,"rows":rows,"missing":missing}) if rows else ""
