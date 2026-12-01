@@ -3,6 +3,15 @@
 {% block content %}
 {% include '_admin_nav.html' %}
 {% include '_catalog_mobile_style.html' %}
+{% macro metadata_fields(nationality='', rookie=false) %}
+<label>Nationalité
+  <select name="nationality" class="country-select">
+    <option value="">Non renseignée</option>
+    {% for code,label in countries %}<option value="{{ code }}" {% if code==nationality %}selected{% endif %}>{{ label }} ({{ code }})</option>{% endfor %}
+  </select>
+</label>
+<label class="catalog-checkbox"><input type="checkbox" name="rookie" value="1" {% if rookie %}checked{% endif %}> Rookie — première saison en MotoGP</label>
+{% endmacro %}
 <section class="catalog-mobile">
 <h2>🏍️ Pilotes MotoGP — {{ year }}</h2>
 <p class="admin-tip">{% if archived %}Saison archivée : consultation uniquement.{% else %}Appuie sur un pilote pour ouvrir sa fiche et modifier ses informations.{% endif %}</p>
@@ -24,6 +33,7 @@
         <input type="hidden" name="season" value="{{ year }}">
         <input type="hidden" name="action" value="add">
         <label>Numéro et nom complet<input name="rider" required maxlength="100" placeholder="#49 Fabio Di Giannantonio"></label>
+        {{ metadata_fields() }}
         <button class="btn" type="submit">Ajouter</button>
       </form>
     </div>
@@ -33,12 +43,12 @@
 {% macro rider_line(item) %}
   {% set cls='catalog-active' if item.active else 'catalog-paused' %}
   {% if archived %}
-  <div class="catalog-entry catalog-readonly {{ cls }}"><span class="catalog-num">#{{ item.number }}</span><span class="catalog-name">{{ item.first_name }} {{ item.last_name }}</span></div>
+  <div class="catalog-entry catalog-readonly {{ cls }}"><span class="catalog-num">#{{ item.number }}</span><span class="catalog-name">{{ item.first_name }} {{ item.last_name }}{% if item.rookie %} <span class="catalog-rookie">ROOKIE</span>{% endif %}{% if item.nationality %}<small class="catalog-meta">{{ item.country }}</small>{% endif %}</span><span class="catalog-flag" title="{{ item.country }}" aria-label="{{ item.country }}">{{ item.flag }}</span></div>
   {% else %}
   <details class="catalog-entry" name="catalog-edit">
     <summary class="{{ cls }}">
       <span class="catalog-num">#{{ item.number }}</span>
-      <span class="catalog-name">{{ item.first_name }} {{ item.last_name }}</span>
+      <span class="catalog-name">{{ item.first_name }} {{ item.last_name }}{% if item.rookie %} <span class="catalog-rookie">ROOKIE</span>{% endif %}{% if item.nationality %}<small class="catalog-meta">{{ item.country }}</small>{% endif %}</span><span class="catalog-flag" title="{{ item.country }}" aria-label="{{ item.country }}">{{ item.flag }}</span>
       <span class="catalog-arrow" aria-hidden="true">›</span>
     </summary>
     <div class="catalog-fields">
@@ -51,6 +61,7 @@
             <label>Prénom<input name="first_name" required maxlength="90" value="{{ item.first_name }}"></label>
           </div>
           <label>Nom<input name="last_name" required maxlength="90" value="{{ item.last_name }}"></label>
+          {{ metadata_fields(item.nationality,item.rookie) }}
           <label>Statut<select name="active"><option value="1" {% if item.active %}selected{% endif %}>Actif</option><option value="0" {% if not item.active %}selected{% endif %}>Suspendu / masqué</option></select></label>
           <button class="btn" type="submit" name="action" value="edit">💾 Enregistrer</button>
       </form>
@@ -70,9 +81,23 @@
   </details>
   {% endif %}
 {% endmacro %}
-<div class="catalog-counts"><span class="catalog-active">{{ active_rows|length }} actifs</span><span class="catalog-paused">{{ hidden_rows|length }} suspendus</span></div>
+<div class="catalog-counts"><span class="catalog-active">{{ active_rows|length }} actifs</span><span class="catalog-paused">{{ hidden_rows|length }} suspendus</span><span class="catalog-rookie-count">{{ (active_rows+hidden_rows)|selectattr("rookie")|list|length }} rookies</span></div>
 <h3 class="catalog-section-title catalog-active">Pilotes actifs</h3>
 <div class="catalog-list">{% for item in active_rows %}{{ rider_line(item) }}{% else %}<p>Aucun pilote actif.</p>{% endfor %}</div>
 {% if hidden_rows %}<h3 class="catalog-section-title catalog-paused">Pilotes suspendus</h3><div class="catalog-list">{% for item in hidden_rows %}{{ rider_line(item) }}{% endfor %}</div>{% endif %}
 </section>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  if (!window.Intl || !Intl.DisplayNames) return;
+  const names = new Intl.DisplayNames(['fr'], {type:'region'});
+  document.querySelectorAll('.country-select').forEach(select => {
+    const current = select.value;
+    const options = Array.from(select.options).filter(o => o.value);
+    options.forEach(o => { o.textContent = names.of(o.value) + ' (' + o.value + ')'; });
+    options.sort((a,b) => a.textContent.localeCompare(b.textContent,'fr'));
+    options.forEach(o => select.appendChild(o));
+    select.value = current;
+  });
+});
+</script>
 {% endblock %}
