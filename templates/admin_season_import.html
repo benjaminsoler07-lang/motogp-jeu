@@ -30,7 +30,12 @@
     </div>
   {% endfor %}
   </div>
-  <button type="submit" class="btn">Confirmer les ajouts sélectionnés</button>
+  {% if missing %}
+  <h3>Entrées existantes absentes de la réponse API</h3>
+  <p>Ne masque que les entrées dont tu as confirmé le départ. Une API incomplète peut omettre des pilotes ou écuries.</p>
+  {% for item in missing %}<label style="display:flex;align-items:center;gap:8px"><input style="width:auto" type="checkbox" name="deactivate" value="{{ loop.index0 }}"> Masquer {{ item }}</label>{% endfor %}
+  {% endif %}
+  <button type="submit" class="btn">Confirmer les modifications sélectionnées</button>
 </form>
 {% endif %}
 <a class="btn btn-small" href="{{ target }}">↩ Retour</a>
