@@ -12,6 +12,8 @@
 </nav>
 {% if archived %}<p class="notice">Saison archivée : liste verrouillée.</p>{% endif %}
 
+{% if not archived %}<section class="card v2-catalog-card"><h3>📥 Import des pilotes</h3><p>Récupérer le catalogue MotoGP de la saison {{ year }}. Aperçu avant ajout.</p><a class="btn" href="{{ url_for('admin_season_import',kind='riders',season=year) }}">Prévisualiser depuis l'API MotoGP</a></section>{% endif %}
+
 <section class="card v2-catalog-card">
   <h3>➕ Ajouter ou réactiver un pilote</h3>
   <form method="post">
