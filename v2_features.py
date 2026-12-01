@@ -262,6 +262,53 @@ def register_v2(app, api):
         return render_template("admin_seasons.html", name=api["current_player"](request)[0],
                                seasons=rows, counts=counts, csrf=csrf_value())
 
+    def catalog_identity_in_use(conn, year, value):
+        # The display string is also the scoring identity. Do not silently
+        # rename a value already present in predictions, results or reviews.
+        params = {"year": year, "value": json.dumps({"value": value}, ensure_ascii=False)}
+        return bool(conn.execute(text("""
+            WITH season_gp AS (
+                SELECT weekend_id, config_json FROM weekends
+                WHERE COALESCE(config_json->>'season_year','2026')=CAST(:year AS text)
+            ), payloads AS (
+                SELECT p.payload_json AS payload FROM pronos p JOIN season_gp w USING(weekend_id)
+                UNION ALL SELECT p.payload_json FROM pronos_history p JOIN season_gp w USING(weekend_id)
+                UNION ALL SELECT p.payload_json FROM results p JOIN season_gp w USING(weekend_id)
+                UNION ALL SELECT payload_json FROM championnat_pronos WHERE season_year=:year
+                UNION ALL SELECT payload_json FROM championnat_results WHERE season_year=:year
+                UNION ALL SELECT config_json FROM season_gp
+                UNION ALL SELECT to_jsonb(b.prediction_snapshot) FROM bonus_reviews b JOIN season_gp w USING(weekend_id)
+                UNION ALL SELECT to_jsonb(b.official_snapshot) FROM bonus_reviews b JOIN season_gp w USING(weekend_id)
+            )
+            SELECT EXISTS (
+                SELECT 1 FROM payloads WHERE jsonb_path_exists(
+                    payload, '$.** ? (@ == $value)', CAST(:value AS jsonb))
+            )
+        """), params).scalar())
+
+    def edit_catalog(conn, year, table, column, old, new, active, kind=None):
+        # All SQL identifiers come from these fixed pairs, never from a form.
+        if (table, column) not in (("season_riders","rider"), ("season_teams","team")):
+            raise ValueError("Catalogue invalide.")
+        season = conn.execute(text("SELECT archived FROM seasons WHERE year=:year FOR UPDATE"),
+                              {"year":year}).fetchone()
+        if not season or season[0]:
+            raise ValueError("Saison archivée : modification refusée.")
+        params = {"year":year,"old":old,"new":new,"active":active,"kind":kind}
+        present = conn.execute(text(f"SELECT 1 FROM {table} WHERE season_year=:year AND {column}=:old AND removed=FALSE FOR UPDATE"), params).scalar()
+        if not present:
+            raise ValueError("Entrée introuvable. Actualise la page.")
+        if old != new:
+            if conn.execute(text(f"SELECT 1 FROM {table} WHERE season_year=:year AND lower({column})=lower(:new) AND {column}<>:old"),params).first():
+                raise ValueError("Ce nom existe déjà dans le catalogue.")
+            # Lock writes to the few tables storing the identity during validation.
+            # This avoids racing with a player submitting a prediction.
+            conn.execute(text("LOCK TABLE pronos, pronos_history, results, championnat_pronos, championnat_results, weekends, bonus_reviews IN SHARE ROW EXCLUSIVE MODE"))
+            if catalog_identity_in_use(conn, year, old):
+                raise ValueError("Ce nom est déjà utilisé dans un pronostic, résultat ou une configuration. Renommage bloqué pour préserver le calcul des points. Le statut reste modifiable séparément.")
+        extra = ",kind=:kind" if table=="season_teams" else ""
+        conn.execute(text(f"UPDATE {table} SET {column}=:new,active=:active{extra} WHERE season_year=:year AND {column}=:old AND removed=FALSE"),params)
+
     @app.route("/admin/riders", methods=["GET", "POST"])
     def admin_riders():
         admin_only()
@@ -287,7 +334,21 @@ def register_v2(app, api):
                 return redirect(url_for("admin_riders", season=year))
             action=request.form.get("action") or ""
             rider=(request.form.get("rider") or "").strip()
-            if action == "add":
+            if action == "edit":
+                number = (request.form.get("number") or "").strip().lstrip("#")
+                first = " ".join((request.form.get("first_name") or "").split())
+                last = " ".join((request.form.get("last_name") or "").split())
+                new = f"#{number} {first} {last}".strip()
+                try:
+                    if not re.fullmatch(r"[0-9]{1,3}",number) or not first or not last or len(new)>100:
+                        raise ValueError("Renseigne un numéro, un prénom et un nom valides.")
+                    with engine.begin() as conn:
+                        edit_catalog(conn, year, "season_riders", "rider", rider, new,
+                                     request.form.get("active")=="1")
+                    flash("Pilote mis à jour.")
+                except ValueError as exc:
+                    flash(str(exc))
+            elif action == "add":
                 if len(rider)>100 or not re.fullmatch(r"#[0-9]{1,3} [A-Za-zÀ-ÿ].{1,90}", rider):
                     flash("Format requis : #49 Fabio Di Giannantonio")
                     return redirect(url_for("admin_riders", season=year))
@@ -325,6 +386,14 @@ def register_v2(app, api):
                 WHERE season_year=:year AND removed=FALSE ORDER BY rider
             """),{"year":year}).mappings().all()
             seasons=conn.execute(text("SELECT year FROM seasons ORDER BY year DESC")).scalars().all()
+        def rider_parts(row):
+            item = dict(row)
+            number, _, full_name = item["rider"].partition(" ")
+            first, _, last = full_name.partition(" ")
+            item.update(number=number.lstrip("#"), first_name=first, last_name=last)
+            return item
+        rows = sorted((rider_parts(r) for r in rows),
+                      key=lambda r: (int(r["number"]) if r["number"].isdigit() else 9999, r["rider"]))
         return render_template("admin_riders.html",name=api["current_player"](request)[0],
                                year=year,seasons=seasons,
                                active_rows=[r for r in rows if r["active"]],
@@ -350,7 +419,18 @@ def register_v2(app, api):
             action=request.form.get("action") or ""
             team=(request.form.get("team") or "").strip()
             kind=request.form.get("kind") or ""
-            if action=="add":
+            if action=="edit":
+                new = " ".join((request.form.get("new_team") or "").split())
+                try:
+                    if not (2<=len(new)<=100 and kind in ("official","satellite")):
+                        raise ValueError("Nom ou catégorie d'écurie invalide.")
+                    with engine.begin() as conn:
+                        edit_catalog(conn, year, "season_teams", "team", team, new,
+                                     request.form.get("active")=="1", kind)
+                    flash("Écurie mise à jour.")
+                except ValueError as exc:
+                    flash(str(exc))
+            elif action=="add":
                 if not (2<=len(team)<=100 and kind in ("official","satellite")):
                     abort(400)
                 with engine.begin() as conn:
