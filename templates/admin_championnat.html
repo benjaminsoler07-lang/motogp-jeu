@@ -2,6 +2,8 @@
 {% block title %}Admin — Championnat{% endblock %}
 
 {% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='rider-picker.css', v='1') }}">
+<script defer src="{{ url_for('static', filename='rider-picker.js', v='1') }}"></script>
 {% include '_admin_nav.html' %}
 
 <h2>Admin — Championnat {{ season_year }}</h2>
@@ -53,9 +55,9 @@
     <fieldset {% if archived or championnat_state.is_open %}disabled{% endif %} style="border:0;padding:0">
       {% for key, label in [('wc_p1','🥇 Champion du monde'),('wc_p2','🥈 Vice-champion'),('wc_p3','🥉 Troisième')] %}
         <label for="official-{{ key }}">{{ label }}</label>
-        <select id="official-{{ key }}" name="{{ key }}" required>
+        <select data-rider-picker id="official-{{ key }}" name="{{ key }}" required>
           <option value="">Sélectionner un pilote</option>
-          {% for rider in riders %}<option value="{{ rider }}" {% if official_result.get(key) == rider %}selected{% endif %}>{{ rider }}</option>{% endfor %}
+          {% for rider in riders %}<option value="{{ rider }}" data-flag="{{ rider_metadata.get(rider, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(rider, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(rider, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(rider, {}).get('active', true) else '0' }}" {% if official_result.get(key) == rider %}selected{% endif %}>{{ rider }}</option>{% endfor %}
         </select>
       {% endfor %}
       <button class="btn" type="submit" onclick="return confirm('Valider ce podium et recalculer le classement général ?')">🏁 Valider le résultat et recalculer les points</button>
