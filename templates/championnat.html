@@ -1,6 +1,8 @@
 {% extends 'base.html' %}
 {% block title %}Pronostic Championnat — MotoGP{% endblock %}
 {% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='rider-picker.css', v='1') }}">
+<script defer src="{{ url_for('static', filename='rider-picker.js', v='1') }}"></script>
 
 <h2>Pronostic Championnat du Monde {{ season_year }}</h2>
 
@@ -45,26 +47,26 @@
     <h3>Podium final</h3>
 
     <label>🥇 Champion du monde</label>
-    <select name="wc_p1">
+    <select data-rider-picker name="wc_p1">
       <option value="">--</option>
       {% for r in riders %}
-        <option value="{{ r }}" {% if my.get('wc_p1') == r %}selected{% endif %}>{{ r }}</option>
+        <option value="{{ r }}" data-flag="{{ rider_metadata.get(r, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(r, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(r, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(r, {}).get('active', true) else '0' }}" {% if my.get('wc_p1') == r %}selected{% endif %}>{{ r }}</option>
       {% endfor %}
     </select>
 
     <label>🥈 Vice-champion</label>
-    <select name="wc_p2">
+    <select data-rider-picker name="wc_p2">
       <option value="">--</option>
       {% for r in riders %}
-        <option value="{{ r }}" {% if my.get('wc_p2') == r %}selected{% endif %}>{{ r }}</option>
+        <option value="{{ r }}" data-flag="{{ rider_metadata.get(r, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(r, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(r, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(r, {}).get('active', true) else '0' }}" {% if my.get('wc_p2') == r %}selected{% endif %}>{{ r }}</option>
       {% endfor %}
     </select>
 
     <label>🥉 3e du championnat</label>
-    <select name="wc_p3">
+    <select data-rider-picker name="wc_p3">
       <option value="">--</option>
       {% for r in riders %}
-        <option value="{{ r }}" {% if my.get('wc_p3') == r %}selected{% endif %}>{{ r }}</option>
+        <option value="{{ r }}" data-flag="{{ rider_metadata.get(r, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(r, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(r, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(r, {}).get('active', true) else '0' }}" {% if my.get('wc_p3') == r %}selected{% endif %}>{{ r }}</option>
       {% endfor %}
     </select>
 
