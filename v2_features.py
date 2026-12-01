@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from flask import request, session, flash, redirect, url_for, render_template, abort, Response, send_file
 from sqlalchemy import text
+from rider_metadata import COUNTRY_OPTIONS, COUNTRIES, ISO_CODES, flag
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -207,8 +208,8 @@ def register_v2(app, api):
                         # Nouveau championnat : liste de départ modifiable, sans effet sur 2026.
                         if year != 2026:
                             conn.execute(text("""
-                                INSERT INTO season_riders(season_year, rider, active)
-                                SELECT :y, rider, active FROM season_riders
+                                INSERT INTO season_riders(season_year, rider, active, nationality)
+                                SELECT :y, rider, active, nationality FROM season_riders
                                 WHERE season_year=2026 AND removed=FALSE
                                 ON CONFLICT(season_year,rider) DO NOTHING
                             """), {"y": year})
@@ -334,6 +335,11 @@ def register_v2(app, api):
                 return redirect(url_for("admin_riders", season=year))
             action=request.form.get("action") or ""
             rider=(request.form.get("rider") or "").strip()
+            nationality = (request.form.get("nationality") or "").strip().upper()
+            rookie = request.form.get("rookie") == "1"
+            if action in ("add", "edit") and nationality and nationality not in ISO_CODES:
+                flash("Nationalité invalide.")
+                return redirect(url_for("admin_riders", season=year))
             if action == "edit":
                 number = (request.form.get("number") or "").strip().lstrip("#")
                 first = " ".join((request.form.get("first_name") or "").split())
@@ -345,6 +351,9 @@ def register_v2(app, api):
                     with engine.begin() as conn:
                         edit_catalog(conn, year, "season_riders", "rider", rider, new,
                                      request.form.get("active")=="1")
+                        conn.execute(text("""UPDATE season_riders SET nationality=:nationality, rookie=:rookie
+                            WHERE season_year=:year AND rider=:rider"""),
+                            {"year":year,"rider":new,"nationality":nationality,"rookie":rookie})
                     flash("Pilote mis à jour.")
                 except ValueError as exc:
                     flash(str(exc))
@@ -354,11 +363,13 @@ def register_v2(app, api):
                     return redirect(url_for("admin_riders", season=year))
                 with engine.begin() as conn:
                     conn.execute(text("""
-                        INSERT INTO season_riders(season_year,rider,active)
-                        VALUES (:year,:rider,TRUE)
+                        INSERT INTO season_riders(season_year,rider,active,nationality,rookie)
+                        VALUES (:year,:rider,TRUE,:nationality,:rookie)
                         ON CONFLICT(season_year,rider)
-                        DO UPDATE SET active=TRUE,removed=FALSE
-                    """),{"year":year,"rider":rider})
+                        DO UPDATE SET active=TRUE,removed=FALSE,
+                          nationality=CASE WHEN EXCLUDED.nationality<>'' THEN EXCLUDED.nationality ELSE season_riders.nationality END,
+                          rookie=season_riders.rookie OR EXCLUDED.rookie
+                    """),{"year":year,"rider":rider,"nationality":nationality,"rookie":rookie})
                 flash("Pilote ajouté / réactivé.")
             elif action == "toggle":
                 with engine.begin() as conn:
@@ -382,7 +393,7 @@ def register_v2(app, api):
             return redirect(url_for("admin_riders", season=year))
         with engine.connect() as conn:
             rows=conn.execute(text("""
-                SELECT rider, active FROM season_riders
+                SELECT rider, active, nationality, rookie FROM season_riders
                 WHERE season_year=:year AND removed=FALSE ORDER BY rider
             """),{"year":year}).mappings().all()
             seasons=conn.execute(text("SELECT year FROM seasons ORDER BY year DESC")).scalars().all()
@@ -390,12 +401,13 @@ def register_v2(app, api):
             item = dict(row)
             number, _, full_name = item["rider"].partition(" ")
             first, _, last = full_name.partition(" ")
-            item.update(number=number.lstrip("#"), first_name=first, last_name=last)
+            item.update(number=number.lstrip("#"), first_name=first, last_name=last,
+                        flag=flag(item["nationality"]), country=COUNTRIES.get(item["nationality"],item["nationality"]))
             return item
         rows = sorted((rider_parts(r) for r in rows),
                       key=lambda r: (int(r["number"]) if r["number"].isdigit() else 9999, r["rider"]))
         return render_template("admin_riders.html",name=api["current_player"](request)[0],
-                               year=year,seasons=seasons,
+                               year=year,seasons=seasons,countries=COUNTRY_OPTIONS,
                                active_rows=[r for r in rows if r["active"]],
                                hidden_rows=[r for r in rows if not r["active"]],
                                archived=bool(season[0]),csrf=csrf_value())
