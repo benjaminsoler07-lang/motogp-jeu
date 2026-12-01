@@ -18,7 +18,7 @@
         <input style="width:auto" type="checkbox" name="rows" value="{{ loop.index0 }}" {% if row.existing %}disabled{% else %}checked{% endif %}>
         <strong>{{ row.name }}</strong>
       </label>
-      <p>{{ row.date or '' }} {{ row.detail }}{% if row.existing %} — déjà présent{% endif %}</p>
+      <p>{{ row.date or '' }} {{ row.detail }}{% if kind=='riders' and row.nationality %} · {{ row.nationality }}{% endif %}{% if kind=='riders' and row.rookie %} · ROOKIE{% endif %}{% if row.existing %} — déjà présent{% endif %}</p>
       {% if kind=='teams' and not row.existing %}
       <label>Type d'écurie
       <select name="kind_{{ loop.index0 }}">
