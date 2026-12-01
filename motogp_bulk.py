@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 GP_ALIASES = {
     "thailande": ("thailand", "thai"),
     "bresil": ("brazil", "brasil"),
+    "argentine": ("argentina", "argentine", "buenos aires"),
     "ameriques": ("united states", "americas", "america", "austin"),
     "qatar": ("qatar", "lusail"),
     "espagne": ("spain", "espana", "spanish", "jerez"),
@@ -47,7 +48,8 @@ def normalized_words(value):
 
 
 def suggest_motogp_event(weekend_id, events):
-    aliases = GP_ALIASES.get(str(weekend_id or "").strip().lower(), ())
+    key = re.sub(r"^\d{4}-", "", str(weekend_id or "").strip().lower())
+    aliases = GP_ALIASES.get(key, ())
     if not aliases:
         return None
     matches = []
