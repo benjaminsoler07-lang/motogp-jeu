@@ -1,6 +1,8 @@
 {% extends 'base.html' %}
 {% block title %}Pronostics — {{ w.label }}{% endblock %}
 {% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='rider-picker.css', v='1') }}">
+<script defer src="{{ url_for('static', filename='rider-picker.js', v='1') }}"></script>
   <h2>{{ w.label }}</h2>
   {% if w.deadline_utc %}
   <p class="notice">🔒 Clôture des pronostics : <strong data-countdown="{{ w.deadline_utc }}">Calcul…</strong></p>
@@ -75,10 +77,10 @@
         <div class="prono-subsection pole">
           <h4>🥇 Pôle position</h4>
           <label for="pole">Pilote :</label>
-          <select name="pole" id="pole">
+          <select data-rider-picker name="pole" id="pole">
             <option value="">— Choisir un pilote —</option>
             {% for r in riders %}
-              <option value="{{ r }}" {% if my.pole == r %}selected{% endif %}>{{ r }}</option>
+              <option value="{{ r }}" data-flag="{{ rider_metadata.get(r, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(r, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(r, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(r, {}).get('active', true) else '0' }}" {% if my.pole == r %}selected{% endif %}>{{ r }}</option>
             {% endfor %}
           </select>
         </div>
@@ -87,18 +89,18 @@
           <h4>🚦 Sorties de Q1</h4>
 
           <label for="q1_1">Pilote 1 :</label>
-          <select name="q1_1" id="q1_1">
+          <select data-rider-picker name="q1_1" id="q1_1">
             <option value="">— Choisir un pilote —</option>
             {% for r in riders %}
-              <option value="{{ r }}" {% if my.q1_1 == r %}selected{% endif %}>{{ r }}</option>
+              <option value="{{ r }}" data-flag="{{ rider_metadata.get(r, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(r, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(r, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(r, {}).get('active', true) else '0' }}" {% if my.q1_1 == r %}selected{% endif %}>{{ r }}</option>
             {% endfor %}
           </select>
 
           <label for="q1_2">Pilote 2 :</label>
-          <select name="q1_2" id="q1_2">
+          <select data-rider-picker name="q1_2" id="q1_2">
             <option value="">— Choisir un pilote —</option>
             {% for r in riders %}
-              <option value="{{ r }}" {% if my.q1_2 == r %}selected{% endif %}>{{ r }}</option>
+              <option value="{{ r }}" data-flag="{{ rider_metadata.get(r, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(r, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(r, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(r, {}).get('active', true) else '0' }}" {% if my.q1_2 == r %}selected{% endif %}>{{ r }}</option>
             {% endfor %}
           </select>
         </div>
@@ -111,10 +113,10 @@
           <h4>Podium Sprint</h4>
           {% for i in range(1,4) %}
             <label for="sprint_p{{ i }}" class="podium-position-label"><span class="podium-position-medal" aria-hidden="true">{{ '🥇' if i == 1 else ('🥈' if i == 2 else '🥉') }}</span> Position {{ i }} :</label>
-            <select name="sprint_p{{ i }}" id="sprint_p{{ i }}">
+            <select data-rider-picker name="sprint_p{{ i }}" id="sprint_p{{ i }}">
               <option value="">— Choisir un pilote —</option>
               {% for r in riders %}
-                <option value="{{ r }}" {% if my["sprint_p" ~ i] == r %}selected{% endif %}>{{ r }}</option>
+                <option value="{{ r }}" data-flag="{{ rider_metadata.get(r, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(r, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(r, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(r, {}).get('active', true) else '0' }}" {% if my["sprint_p" ~ i] == r %}selected{% endif %}>{{ r }}</option>
               {% endfor %}
             </select>
           {% endfor %}
@@ -128,10 +130,10 @@
           <h4>Podium Grand Prix</h4>
           {% for i in range(1,4) %}
             <label for="gp_p{{ i }}" class="podium-position-label"><span class="podium-position-medal" aria-hidden="true">{{ '🥇' if i == 1 else ('🥈' if i == 2 else '🥉') }}</span> Position {{ i }} :</label>
-            <select name="gp_p{{ i }}" id="gp_p{{ i }}">
+            <select data-rider-picker name="gp_p{{ i }}" id="gp_p{{ i }}">
               <option value="">— Choisir un pilote —</option>
               {% for r in riders %}
-                <option value="{{ r }}" {% if my["gp_p" ~ i] == r %}selected{% endif %}>{{ r }}</option>
+                <option value="{{ r }}" data-flag="{{ rider_metadata.get(r, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(r, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(r, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(r, {}).get('active', true) else '0' }}" {% if my["gp_p" ~ i] == r %}selected{% endif %}>{{ r }}</option>
               {% endfor %}
             </select>
           {% endfor %}
@@ -162,10 +164,10 @@
                 </select>
 
               {% elif b.type == 'rider' %}
-                <select name="bonus_{{ b.id }}" id="bonus_{{ b.id }}">
+                <select data-rider-picker name="bonus_{{ b.id }}" id="bonus_{{ b.id }}">
                   <option value="">— Choisir un pilote —</option>
                   {% for r in riders %}
-                    <option value="{{ r }}" {% if current == r %}selected{% endif %}>{{ r }}</option>
+                    <option value="{{ r }}" data-flag="{{ rider_metadata.get(r, {}).get('flag', '') }}" data-country="{{ rider_metadata.get(r, {}).get('country', '') }}" data-rookie="{{ '1' if rider_metadata.get(r, {}).get('rookie') else '0' }}" data-active="{{ '1' if rider_metadata.get(r, {}).get('active', true) else '0' }}" {% if current == r %}selected{% endif %}>{{ r }}</option>
                   {% endfor %}
                 </select>
 
