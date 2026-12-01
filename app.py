@@ -39,6 +39,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from v2_features import register_v2, race_center, deadline_from_weekend
 from v2_notifications import register_notifications
 from v2_bulk_import import register_bulk_import
+from season_import import register_season_import
 from gp_insights import build_public_insights, build_championship_insights
 from season_standings import build_season_standings, individual_season_summary, world_championship_points
 from results_selection import default_results_weekend
@@ -506,10 +507,10 @@ def selected_season_year() -> int:
         with engine.connect() as conn:
             current = conn.execute(text("""
                 SELECT MAX(year) FROM seasons
-                WHERE archived=FALSE AND year<=:today
-            """), {"today": date.today().year}).scalar()
+                WHERE archived=FALSE
+            """)).scalar()
         if current:
-            return max(int(current), legacy_year)
+            return int(current)
     return legacy_year
 
 
@@ -2603,7 +2604,7 @@ def home():
     name, _ = current_player(request)
     all_weekends = get_sorted_weekends()
     season_year = selected_season_year()
-    years = sorted(set([get_season_year()] + [weekend_season(w) for w in all_weekends]))
+    years = sorted(set([get_season_year(), season_year] + [weekend_season(w) for w in all_weekends]))
     season_weekends = [w for w in all_weekends if weekend_season(w) == season_year]
 
     # Le Race Center est la priorité ; les prochaines épreuves viennent APRÈS,
@@ -3107,10 +3108,22 @@ def admin_logout():
 @app.route("/admin")
 @require_admin
 def admin_home():
-    weekends = get_sorted_weekends()
+    year = selected_season_year()
+    weekends = [w for w in get_sorted_weekends() if weekend_season(w) == year]
+    seasons = [year]
+    if engine:
+        with engine.connect() as conn:
+            seasons = list(conn.execute(text('SELECT year FROM seasons ORDER BY year DESC')).scalars())
+    selected = next((w for w in weekends if w['id'] == request.args.get('gp')), None)
+    if selected is None:
+        eligible = [w for w in weekends if not w.get('cancelled') and w.get('date_obj')]
+        today = date.today()
+        selected = next((w for w in eligible if w['date_obj'] >= today), None)
+        if selected is None:
+            selected = default_results_weekend(eligible)
     enriched = []
 
-    for w in weekends:
+    for w in ([selected] if selected else []):
         wid = w.get("id")
         if not wid:
             continue
@@ -3139,7 +3152,9 @@ def admin_home():
         weekends=enriched,
         championnat_count=championnat_count,
         championnat_state=championnat_state,
-        participants_count=participants_count
+        participants_count=participants_count,
+        year=year, seasons=seasons, gp_options=weekends,
+        selected_gp=selected, archived=is_season_archived(year)
     )
 
 
@@ -3431,8 +3446,11 @@ def admin_weekend_history(weekend_id):
 @app.route("/admin/w/<weekend_id>/toggle_pronos", methods=["POST"])
 @require_admin
 def admin_toggle_pronos(weekend_id):
-    if not get_weekend(weekend_id):
+    weekend = get_weekend(weekend_id)
+    if not weekend:
         return "Week-end inconnu", 404
+    if is_season_archived(weekend_season(weekend)):
+        abort(403)
     if not engine:
         return "DB non configurée (DATABASE_URL manquant).", 500
 
@@ -3450,8 +3468,15 @@ def admin_toggle_pronos(weekend_id):
 @app.route("/admin/calendar")
 @require_admin
 def admin_calendar():
+    year = selected_season_year()
+    seasons = [year]
+    if engine:
+        with engine.connect() as conn:
+            seasons = list(conn.execute(text('SELECT year FROM seasons ORDER BY year DESC')).scalars())
     items = []
     for w in get_sorted_weekends():
+        if weekend_season(w) != year:
+            continue
         wid = w.get("id")
         closed = is_weekend_closed(wid) if engine else False
         cancelled = bool(w.get("cancelled", False))
@@ -3483,7 +3508,7 @@ def admin_calendar():
         "admin_calendar.html",
         name=name,
         csrf=session["v2_csrf"],
-        weekends=items
+        weekends=items, year=year, seasons=seasons, archived=is_season_archived(year)
     )
 
 
@@ -4050,6 +4075,13 @@ register_v2(app, {
     "get_season_year": get_season_year,
     "get_riders_for_season": get_riders_for_season,
     "get_teams_for_season": get_teams_for_season,
+})
+
+register_season_import(app, {
+    'engine': engine, 'is_admin': is_admin,
+    'ensure_db_bootstrap': ensure_db_bootstrap,
+    'selected_season_year': selected_season_year,
+    'current_player': current_player,
 })
 
 register_bulk_import(app, {
