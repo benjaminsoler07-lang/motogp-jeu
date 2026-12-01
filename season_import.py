@@ -11,6 +11,7 @@ from sqlalchemy import text
 from motogp_schedule import API_BASE, MotoGPAPIError, extract_sessions
 from motogp_bulk import suggest_motogp_event
 import requests
+from rider_metadata import country_code
 
 CATEGORY = "737ab122-76e1-4081-bedb-334caaa18c70"
 FACTORY = {"ducati lenovo team", "aprilia racing", "red bull ktm factory racing",
@@ -56,7 +57,9 @@ def rider_row(r, year, team_name):
         number = str(step.get("number") or "")
         name = " ".join(str(r.get(k) or "").strip() for k in ("name", "surname")).strip()
         if re.fullmatch(r"[0-9]{1,3}", number) and 2 <= len(name) <= 90:
-            return {"name": "#" + number + " " + name, "detail": team_name}
+            return {"name": "#" + number + " " + name, "detail": team_name,
+                    "nationality": country_code(r.get("country")) or country_code(r.get("nationality")),
+                    "rookie": step.get("rookie") is True or step.get("is_rookie") is True}
     return None
 
 def catalog_rows(kind, year):
@@ -189,10 +192,10 @@ def register_season_import(app, api):
                             continue
                         if kind == "riders":
                             result = conn.execute(text("""
-                                INSERT INTO season_riders(season_year,rider,active)
-                                VALUES (:y,:n,TRUE) ON CONFLICT(season_year,rider)
+                                INSERT INTO season_riders(season_year,rider,active,nationality,rookie)
+                                VALUES (:y,:n,TRUE,:nationality,:rookie) ON CONFLICT(season_year,rider)
                                 DO NOTHING
-                            """), p)
+                            """), {**p,"nationality":country_code(row.get("nationality")),"rookie":row.get("rookie") is True})
                         elif kind == "teams":
                             p["k"] = request.form.get("kind_" + str(i)) or ""
                             if p["k"] not in ("official","satellite"):
